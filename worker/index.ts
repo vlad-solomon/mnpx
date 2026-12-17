@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import admin from "./admin";
 import { ensureSchema, toPhoto, type PhotoRow } from "./db";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -15,6 +16,8 @@ app.get("/api/photos", async (c) => {
     c.header("Cache-Control", "public, max-age=60");
     return c.json(results.map(toPhoto));
 });
+
+app.route("/api/admin", admin);
 
 // Image keys are unique per upload and never rewritten, so responses can be cached forever.
 app.get("/img/:key{.+}", async (c) => {
