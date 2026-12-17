@@ -10,3 +10,8 @@ export interface Photo {
     /** URL of the grid thumbnail. */
     thumb: string;
 }
+
+/** A photo as the admin sees it. */
+export interface AdminPhoto extends Photo {
+    archived: boolean;
+}

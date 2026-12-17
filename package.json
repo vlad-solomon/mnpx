@@ -4,14 +4,15 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "tsc -b && vite build",
-        "preview": "vite preview",
+        "build": "cf workers types && tsc -b && vite build",
+        "preview": "npm run build && vite preview",
+        "deploy": "npm run build && cf deploy",
         "lint": "eslint .",
-        "typecheck": "tsc -b"
+        "typecheck": "cf workers types && tsc -b"
     },
     "dependencies": {
-        "@sanity/client": "^8.18.0",
-        "@sanity/image-url": "^2.2.0",
+        "hono": "^5.0.3",
+        "jose": "^6.3.1",
         "lucide-react": "^1.94.0",
         "motion": "^15.0.3",
         "react": "^19.3.1",
@@ -19,12 +20,14 @@
         "react-router": "^8.5.5"
     },
     "devDependencies": {
+        "@cloudflare/vite-plugin": "^2.1.1",
         "@eslint/js": "^10.0.1",
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
+        "cf": "^1.1.0",
         "eslint": "^10.17.0",
         "eslint-plugin-react-hooks": "^7.1.1",
         "eslint-plugin-react-refresh": "^0.5.8",
