@@ -14,9 +14,10 @@ export default defineConfig({
         env: {
             DB: bindings.d1({ name: "mnpx" }),
             BUCKET: bindings.r2({ name: "mnpx-photos" }),
-            // Cloudflare Access protects /admin and /api/admin. Fill in after creating the Access app.
-            ACCESS_TEAM_DOMAIN: bindings.text(""),
-            ACCESS_AUD: bindings.text(""),
+            // Cloudflare Access app "mnpx admin" protects /admin and /api/admin (one-time PIN,
+            // allow-listed email only). The Worker re-verifies the Access token against these.
+            ACCESS_TEAM_DOMAIN: bindings.text("vladsolomon.cloudflareaccess.com"),
+            ACCESS_AUD: bindings.text("437ef281df18ea1f9ad033c8accd148499764c8add85d4bcdeacfee6ec47b6be"),
         },
         observability: { enabled: true },
     },

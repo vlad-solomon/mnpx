@@ -23,8 +23,8 @@ npm install
 npm run dev        # site, API and admin on one port, local D1 + R2
 ```
 
-Local data lives in `.cloudflare/state`. Without Access configured, the admin API only
-answers on localhost, so `/admin` works locally as is.
+Local data lives in `.cloudflare/state`. The Access check is skipped on localhost, so
+`/admin` works locally without logging in.
 
 `npm run typecheck` and `npm run lint` check everything; `npm run build` does both and builds.
 
@@ -37,12 +37,12 @@ npm run deploy     # builds and deploys; creates the D1 database and R2 bucket o
 
 The table is created by the Worker on first request, so there is no migration step.
 
-### Protect the admin
+### Admin access
 
-1. In Cloudflare Zero Trust → Access → Applications, add a self-hosted application for
-   `mnpx.vladsolomon.com/admin` and `mnpx.vladsolomon.com/api/admin`, with a policy that
-   allows only your email.
-2. Put the team domain (`<team>.cloudflareaccess.com`) and the application's AUD tag into
-   `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `cloudflare.config.ts`, then deploy.
+The Access application **mnpx admin** (Zero Trust → Access → Applications) covers
+`mnpx.vladsolomon.com/admin` and `mnpx.vladsolomon.com/api/admin`. Login is a one-time PIN
+sent by email, and only the allow-listed address gets in; change who has access in that
+application's policy.
 
-Until both are set, the deployed admin API refuses every request.
+The Worker also verifies the Access token itself, using `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
+in `cloudflare.config.ts`. If the Access app is ever recreated, update the AUD there.
