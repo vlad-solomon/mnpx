@@ -1,31 +1,29 @@
-import { useData } from "../hooks/useData";
-import { useLocation, useOutlet } from "react-router-dom";
+import { useLocation, useOutlet } from "react-router";
 import { AnimatePresence } from "motion/react";
+import { usePhotos } from "../lib/PhotosContext";
 import InfiniteGallery from "../components/InfiniteGallery";
 import Header from "../components/Header";
 
 export default function Home() {
-    const { data, isLoading } = useData();
+    const { photos, isLoading } = usePhotos();
     const location = useLocation();
     const outlet = useOutlet();
-    const isPhotoRoute = location.pathname.startsWith("/p/");
 
     if (isLoading) return null;
 
     return (
         <>
             <Header />
-            <InfiniteGallery data={data} />
+            <InfiniteGallery photos={photos} />
             <div
-                className="fixed inset-0 pointer-events-none"
+                className="pointer-events-none fixed inset-0"
                 style={{
-                    background:
-                        "radial-gradient(circle, transparent 75%, rgba(0, 0, 0, 0.8) 100%)",
+                    background: "radial-gradient(circle, transparent 75%, rgba(0, 0, 0, 0.8) 100%)",
                 }}
             />
             <AnimatePresence mode="wait">
                 {outlet && (
-                    <div key={isPhotoRoute ? "photo" : location.pathname}>
+                    <div key={location.pathname.startsWith("/p/") ? "photo" : location.pathname}>
                         {outlet}
                     </div>
                 )}

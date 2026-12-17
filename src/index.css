@@ -1,12 +1,12 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+    --font-script: "Mathevas", monospace;
+}
 
 @font-face {
     font-family: "Mathevas";
-    src: url("/src/assets/fonts/Mathevas.woff2") format("woff2"),
-        url("/src/assets/fonts/Mathevas.woff") format("woff"),
-        url("/src/assets/fonts/Mathevas.ttf") format("truetype");
+    src: url("./assets/fonts/Mathevas.woff2") format("woff2");
     font-weight: normal;
     font-style: normal;
     font-display: block;
