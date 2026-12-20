@@ -9,8 +9,11 @@ const EASE = 0.1;
 /** Momentum kept each frame after a drag is released. */
 const FRICTION = 0.95;
 const MIN_VELOCITY = 0.1;
-/** Pointer travel (px) after which a press counts as a drag, not a click. */
-const DRAG_THRESHOLD = 5;
+/**
+ * Distance (px) from the press point after which a press becomes a drag. Until then the wall
+ * doesn't move, so a slightly wobbly tap still opens the photo. Fingers need more slack.
+ */
+const DRAG_THRESHOLD = { mouse: 5, touch: 12 } as const;
 
 export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -27,8 +30,16 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
     const current = useRef(offset);
     const target = useRef(offset);
     const velocity = useRef<Point>({ x: 0, y: 0 });
-    const drag = useRef<{ last: Point; time: number; distance: number } | null>(null);
+    const drag = useRef<{
+        start: Point;
+        last: Point;
+        time: number;
+        threshold: number;
+        isDragging: boolean;
+    } | null>(null);
     const wasDrag = useRef(false);
+    /** When the wall first rendered; tiles revealed shortly after get a staggered entrance. */
+    const [revealStart] = useState(() => performance.now());
 
     useEffect(() => {
         const container = containerRef.current!;
@@ -77,7 +88,14 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
     }, []);
 
     function onPointerDown(e: PointerEvent) {
-        drag.current = { last: { x: e.clientX, y: e.clientY }, time: performance.now(), distance: 0 };
+        const point = { x: e.clientX, y: e.clientY };
+        drag.current = {
+            start: point,
+            last: point,
+            time: performance.now(),
+            threshold: e.pointerType === "mouse" ? DRAG_THRESHOLD.mouse : DRAG_THRESHOLD.touch,
+            isDragging: false,
+        };
         velocity.current = { x: 0, y: 0 };
         wasDrag.current = false;
     }
@@ -85,6 +103,13 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
     function onPointerMove(e: PointerEvent) {
         const d = drag.current;
         if (!d) return;
+        if (!d.isDragging) {
+            // Still a tap until the pointer gets far enough from where it went down.
+            if (Math.hypot(e.clientX - d.start.x, e.clientY - d.start.y) < d.threshold) return;
+            d.isDragging = true;
+            wasDrag.current = true;
+        }
+
         const now = performance.now();
         const dx = e.clientX - d.last.x;
         const dy = e.clientY - d.last.y;
@@ -93,9 +118,6 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
 
         target.current = { x: target.current.x + dx, y: target.current.y + dy };
         current.current = target.current;
-
-        d.distance += Math.hypot(dx, dy);
-        if (d.distance > DRAG_THRESHOLD) wasDrag.current = true;
         d.last = { x: e.clientX, y: e.clientY };
         d.time = now;
     }
@@ -124,7 +146,7 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
             className="relative h-full w-full cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing"
         >
             {tiles.map((tile) => (
-                <PhotoCard key={tile.id} tile={tile} />
+                <PhotoCard key={tile.id} tile={tile} viewport={viewport} revealStart={revealStart} />
             ))}
         </div>
     );

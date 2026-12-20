@@ -1,8 +1,29 @@
 import { useState } from "react";
 import type { Tile } from "../lib/layout";
 
-export default function PhotoCard({ tile }: { tile: Tile }) {
-    const [isLoaded, setIsLoaded] = useState(false);
+/** Tiles mounted within this long of the first render take part in the entrance. */
+const REVEAL_WINDOW = 1500;
+/** How long the entrance sweeps from the top-left corner to the bottom-right one. */
+const REVEAL_SPREAD = 700;
+
+interface Props {
+    tile: Tile;
+    viewport: { width: number; height: number };
+    /** performance.now() when the wall first rendered. */
+    revealStart: number;
+}
+
+export default function PhotoCard({ tile, viewport, revealStart }: Props) {
+    // On first load, each tile gets a slot along a diagonal sweep; tiles that appear later
+    // (while panning) just fade in as soon as their image loads.
+    const [revealAt] = useState(() => {
+        if (performance.now() - revealStart > REVEAL_WINDOW) return 0;
+        const progress = (tile.x + tile.y) / (viewport.width + viewport.height);
+        return revealStart + Math.min(Math.max(progress, 0), 1) * REVEAL_SPREAD;
+    });
+    // null until the thumbnail loads, then how long to wait before showing it.
+    const [delay, setDelay] = useState<number | null>(null);
+    const isVisible = delay !== null;
 
     return (
         <div
@@ -13,9 +34,10 @@ export default function PhotoCard({ tile }: { tile: Tile }) {
                 top: tile.y,
                 width: tile.width,
                 height: tile.height,
-                opacity: isLoaded ? 1 : 0,
-                transform: isLoaded ? "scale(1)" : "scale(0.95)",
-                transition: "opacity 500ms ease-out, transform 500ms ease-out",
+                opacity: isVisible ? 1 : 0,
+                transform: isVisible ? "scale(1)" : "scale(0.97)",
+                transition: "opacity 600ms ease-out, transform 600ms ease-out",
+                transitionDelay: `${delay ?? 0}ms`,
             }}
         >
             <img
@@ -24,7 +46,7 @@ export default function PhotoCard({ tile }: { tile: Tile }) {
                 className="pointer-events-none h-full w-full object-cover"
                 loading="lazy"
                 draggable={false}
-                onLoad={() => setIsLoaded(true)}
+                onLoad={() => setDelay(Math.max(0, revealAt - performance.now()))}
             />
         </div>
     );
