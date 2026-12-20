@@ -11,11 +11,18 @@ export default defineConfig({
         domains: ["mnpx.vladsolomon.com"],
         assets: {
             notFoundHandling: "single-page-application",
-            // Only images hit the Worker; everything else is a static asset.
-            runWorkerFirst: ["/img/*"],
+            // Only the API and images hit the Worker; everything else is a static asset.
+            runWorkerFirst: ["/api/*", "/img/*"],
         },
+        // Local dev uses the real database and bucket, so it shows the real photos.
         env: {
-            // Photos and thumbnails. Local dev reads the real bucket so the site shows real photos.
+            // Photo metadata. Schema in migrations/; managed with the cf CLI (see README).
+            DB: bindings.d1({
+                id: "4672b4f9-a1d5-43ba-aade-7866b1fb5111",
+                name: "mnpx",
+                dev: { remote: true },
+            }),
+            // Originals and grid thumbnails.
             BUCKET: bindings.r2({ name: "mnpx-photos", dev: { remote: true } }),
         },
         observability: { enabled: true },

@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -11,7 +11,11 @@ const toHome = <Navigate to="/" replace />;
 const router = createBrowserRouter([
     {
         path: "/",
-        element: <Home />,
+        element: (
+            <Suspense>
+                <Home />
+            </Suspense>
+        ),
         children: [{ path: "p/:slug", element: <PhotoPage />, errorElement: toHome }],
     },
     { path: "*", element: toHome },
