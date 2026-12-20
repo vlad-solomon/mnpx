@@ -1,11 +1,10 @@
 import { Navigate, useParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { usePhotos } from "../lib/PhotosContext";
+import { photos } from "../lib/photos";
 import Controls from "../components/Controls";
 
 export default function PhotoPage() {
     const { slug } = useParams();
-    const { photos } = usePhotos();
     const index = photos.findIndex((p) => p.slug === slug);
     const photo = photos[index];
 

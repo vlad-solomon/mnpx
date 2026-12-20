@@ -1,15 +1,12 @@
 import { useLocation, useOutlet } from "react-router";
 import { AnimatePresence } from "motion/react";
-import { usePhotos } from "../lib/PhotosContext";
+import { photos } from "../lib/photos";
 import InfiniteGallery from "../components/InfiniteGallery";
 import Header from "../components/Header";
 
 export default function Home() {
-    const { photos, isLoading } = usePhotos();
     const location = useLocation();
     const outlet = useOutlet();
-
-    if (isLoading) return null;
 
     return (
         <>

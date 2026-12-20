@@ -1,17 +1,17 @@
-/** A photo as the public site sees it. */
+/** One entry of data/photos.json. Images live in R2 and are served at /img/<key>. */
 export interface Photo {
+    /** Stable id used in /p/<slug> URLs. */
     slug: string;
-    /** ISO date (YYYY-MM-DD) the photo was taken. */
+    /** YYYY-MM-DD the photo was taken; newest photos come first. */
     date: string;
     width: number;
     height: number;
     /** URL of the full-size image. */
     image: string;
-    /** URL of the grid thumbnail. */
+    /** URL of the 600px-wide WebP grid thumbnail. */
     thumb: string;
-}
-
-/** A photo as the admin sees it. */
-export interface AdminPhoto extends Photo {
-    archived: boolean;
+    /** Short SHA-256 of the original file, so the same photo isn't added twice. */
+    hash: string;
+    /** Hidden from the site but kept in R2. */
+    archived?: boolean;
 }

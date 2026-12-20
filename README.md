@@ -1,48 +1,38 @@
 # mnpx
 
-Black and white film photography — [mnpx.vladsolomon.com](https://mnpx.vladsolomon.com).
+Black and white film photography: [mnpx.vladsolomon.com](https://mnpx.vladsolomon.com).
 
-An endless, draggable wall of photos. One Cloudflare Worker serves everything:
+An endless, draggable wall of photos. One Cloudflare Worker serves it:
 
-- **Site** — React + Vite SPA, served as static assets.
-- **`/api/photos`** — visible photos, newest first, from **D1**.
-- **`/img/*`** — originals and grid thumbnails from **R2**, cached forever (keys never change).
-- **`/admin`** — upload, date, archive and delete photos. Protected by Cloudflare Access.
+- **Site**: React + Vite SPA, served as static assets.
+- **`data/photos.json`**: the photo list (slug, date, size, image paths), bundled into the site.
+- **`/img/*`**: originals and grid thumbnails from the **R2** bucket `mnpx-photos`, cached forever.
+
+There's no admin and no API. Photos are added from this repo (see below).
 
 ```
-src/          the site (gallery, photo overlay) and src/admin
-worker/       the Worker: public API, admin API, Access check, D1 schema
-shared/       types shared by both
-cloudflare.config.ts   Worker, assets and bindings
+src/                  the site (gallery, photo overlay)
+worker/index.ts       serves /img/* from R2
+data/photos.json      the photo list
+scripts/              add / remove photos
+shared/types.ts       the Photo type
+cloudflare.config.ts  Worker, assets, R2 binding, custom domain
 ```
 
 ## Develop
 
 ```sh
 npm install
-npm run dev        # site, API and admin on one port, local D1 + R2
+npx cf auth login  # once; local dev reads images from the real R2 bucket
+npm run dev
 ```
-
-Local data lives in `.cloudflare/state`. The Access check is skipped on localhost, so
-`/admin` works locally without logging in.
 
 `npm run typecheck` and `npm run lint` check everything; `npm run build` does both and builds.
 
 ## Deploy
 
 ```sh
-npx cf auth login  # once
-npm run deploy     # builds and deploys; creates the D1 database and R2 bucket on first deploy
+npm run deploy
 ```
 
-The table is created by the Worker on first request, so there is no migration step.
-
-### Admin access
-
-The Access application **mnpx admin** (Zero Trust → Access → Applications) covers
-`mnpx.vladsolomon.com/admin` and `mnpx.vladsolomon.com/api/admin`. Login is a one-time PIN
-sent by email, and only the allow-listed address gets in; change who has access in that
-application's policy.
-
-The Worker also verifies the Access token itself, using `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
-in `cloudflare.config.ts`. If the Access app is ever recreated, update the AUD there.
+Nothing deploys on push.
