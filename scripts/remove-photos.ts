@@ -1,10 +1,10 @@
 /**
- * Removes photos for good: deletes the original and thumbnail from R2 and the entry
- * from data/photos.json. To hide a photo instead, set "archived": true in the JSON.
+ * Removes photos for good: deletes the original and thumbnail from R2 and the row from D1.
+ * To hide a photo instead, archive it (see README).
  *
  *   npm run photos:remove -- <slug...>
  */
-import { BUCKET, cf, keyOf, readPhotos, writePhotos } from "./lib.ts";
+import { BUCKET, cf, query } from "./lib.ts";
 
 const slugs = process.argv.slice(2);
 if (slugs.length === 0) {
@@ -12,15 +12,16 @@ if (slugs.length === 0) {
     process.exit(1);
 }
 
-let photos = await readPhotos();
 for (const slug of slugs) {
-    const photo = photos.find((p) => p.slug === slug);
+    const [photo] = query<{ image_key: string; thumb_key: string }>(
+        "SELECT image_key, thumb_key FROM photos WHERE slug = ?",
+        [slug],
+    );
     if (!photo) throw new Error(`No photo with slug ${slug}`);
-    for (const url of [photo.image, photo.thumb]) {
-        cf(["r2", "objects", "delete", keyOf(url), "--bucket-name", BUCKET, "--force"]);
+    // Delete the row first so the site stops listing it before the files disappear.
+    query("DELETE FROM photos WHERE slug = ?", [slug]);
+    for (const key of [photo.image_key, photo.thumb_key]) {
+        cf(["r2", "objects", "delete", key, "--bucket-name", BUCKET, "--force"]);
     }
-    photos = photos.filter((p) => p !== photo);
-    await writePhotos(photos);
     console.log(`removed ${slug}`);
 }
-console.log("\nCommit data/photos.json and run npm run deploy.");

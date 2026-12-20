@@ -1,15 +1,18 @@
 ---
 name: manage-photos
-description: Add, hide or remove photos on the mnpx site. Use when the user has new photos (files, a folder, or an archive in ~/Downloads) or wants a photo hidden or deleted.
+description: Add, hide, re-date or remove photos on the mnpx site. Use when the user has new photos (files, a folder, or an archive in ~/Downloads) or wants to change, hide or delete photos.
 ---
 
 # Managing mnpx photos
 
-There's no admin or API. The photo list is `data/photos.json` (bundled into the site) and the
-files live in the R2 bucket `mnpx-photos`, served at `/img/*`. Changes go live only after a
-commit and `npm run deploy`. Work directly on `main`.
+There's no admin. Photo metadata lives in the D1 database `mnpx`, and the files in the R2 bucket
+`mnpx-photos`. The site reads them through the Worker (`/api/photos`, `/img/*`), so changes are
+live within a minute (the list is cached for 60 seconds). No commit or deploy is needed for
+photo changes. Work directly on `main` for any code changes.
 
-`cf` must be signed in (`npx cf auth login`). The scripts target the personal account themselves.
+`cf` must be signed in (`npx cf auth login`). The scripts target the personal account themselves;
+for manual `cf` commands set `CLOUDFLARE_ACCOUNT_ID=dca8b5070cd7c9679a0f332dfb7d8994`.
+Database ID: `4672b4f9-a1d5-43ba-aade-7866b1fb5111`.
 
 ## Add photos
 
@@ -20,27 +23,33 @@ commit and `npm run deploy`. Work directly on `main`.
    `npm run photos:add -- <files or folders> --dry-run`
    It prints each file's slug, date and size. Dates come from EXIF capture time; if a file has
    none, or the user wants another date, pass `--date YYYY-MM-DD` (applies to every file in
-   that run, so run once per date). Files already in the list (same contents) are skipped.
-3. **Upload**: the same command without `--dry-run`. It uploads the original and a 600px WebP
-   thumbnail per photo, and saves `data/photos.json` after each one.
-4. **Check** with `npm run dev` (it reads the real bucket), or `npm run build` at minimum.
-5. **Commit** `data/photos.json` on `main` ("Add N photos from <date>"), push, `npm run deploy`.
-6. Verify: `curl -s -o /dev/null -w "%{http_code}" https://mnpx.vladsolomon.com<thumb path>`
-   returns 200 for a new photo.
+   that run, so run once per date). Files already in D1 (same contents) are skipped.
+3. **Upload**: the same command without `--dry-run`. Per photo it uploads the original and a
+   600px WebP thumbnail to R2, then inserts the row.
+4. **Verify**: `curl -s https://mnpx.vladsolomon.com/api/photos` lists the new slugs (allow a
+   minute for the cache), and a new thumb URL returns 200.
 
-## Hide a photo
+## Change photos (SQL through cf)
 
-Set `"archived": true` on its entry in `data/photos.json`, commit, deploy. The files stay in R2;
-remove the flag to bring it back.
+```sh
+npx cf d1 raw $DB --sql "SELECT slug, date, archived FROM photos ORDER BY date DESC"
+npx cf d1 raw $DB --sql "UPDATE photos SET archived = 1 WHERE slug = ?" --params <slug>   # hide
+npx cf d1 raw $DB --sql "UPDATE photos SET archived = 0 WHERE slug = ?" --params <slug>   # show
+npx cf d1 raw $DB --sql "UPDATE photos SET date = ? WHERE slug = ?" --params <date> <slug>
+```
+
+Always pass values with `--params`, never pasted into the SQL. D1 allows at most 100 parameters
+per statement. Order on the site is `date DESC`, then insertion order (`rowid`).
 
 ## Remove a photo for good
 
-`npm run photos:remove -- <slug...>` deletes both files from R2 and the entry from the JSON.
-This can't be undone, so confirm the slugs with the user first. Then commit, push, deploy.
+`npm run photos:remove -- <slug...>` deletes the row and both files. This can't be undone, so
+confirm the slugs with the user first. Archiving is the reversible option.
 
 ## Notes
 
-- Slugs are random and permanent: they're in `/p/<slug>` URLs and image keys. Don't rename them.
-- Image keys are never reused, so `/img/*` is cached forever. To replace a photo, remove it
-  and add the new file (it gets a new slug).
-- The list is sorted newest first; photos from the same day keep the order they were added in.
+- Slugs are random and permanent: they're in `/p/<slug>` URLs and image keys. Don't change them.
+- Image keys are never reused, so `/img/*` is cached forever. To replace a photo, remove it and
+  add the new file (it gets a new slug).
+- Schema changes: add `migrations/000N_*.sql`, apply with `npx cf d1 migrations apply $DB`, and
+  update `worker/index.ts` and the scripts. That part needs a commit and `npm run deploy`.

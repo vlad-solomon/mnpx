@@ -1,6 +1,6 @@
 /**
  * Adds photos to the site: uploads each original and a 600px WebP thumbnail to R2,
- * then records it in data/photos.json. Commit and deploy afterwards.
+ * then inserts a row into D1. Live immediately; no deploy needed.
  *
  *   npm run photos:add -- <files or folders...> [--date YYYY-MM-DD] [--dry-run]
  *
@@ -14,8 +14,7 @@ import { basename, extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import exifReader from "exif-reader";
 import sharp from "sharp";
-import type { Photo } from "../shared/types.ts";
-import { BUCKET, cf, readPhotos, writePhotos } from "./lib.ts";
+import { BUCKET, cf, query } from "./lib.ts";
 
 const TYPES: Record<string, { ext: string; mime: string }> = {
     ".jpg": { ext: "jpg", mime: "image/jpeg" },
@@ -49,10 +48,9 @@ const files = (await Promise.all(positionals.map(collect)))
     .filter((f) => extname(f).toLowerCase() in TYPES);
 if (files.length === 0) throw new Error("No JPEG, PNG, WebP or AVIF files found");
 
-const photos = await readPhotos();
-const known = new Set(photos.map((p) => p.hash));
+const known = new Set(query<{ hash: string }>("SELECT hash FROM photos").map((r) => r.hash));
 const tmp = await mkdtemp(join(tmpdir(), "mnpx-"));
-const added: Photo[] = [];
+let added = 0;
 
 try {
     for (const file of files) {
@@ -74,17 +72,12 @@ try {
         const date = values.date ?? taken?.toISOString().slice(0, 10);
         if (!date) throw new Error(`${file}: no EXIF capture date; pass --date YYYY-MM-DD`);
 
+        if (!width || !height) throw new Error(`${file}: could not read image size`);
+
         const { ext, mime } = TYPES[extname(file).toLowerCase()]!;
         const slug = randomUUID().slice(0, 8);
-        const photo: Photo = {
-            slug,
-            date,
-            width,
-            height,
-            image: `/img/photos/${slug}.${ext}`,
-            thumb: `/img/thumbs/${slug}.webp`,
-            hash,
-        };
+        const imageKey = `photos/${slug}.${ext}`;
+        const thumbKey = `thumbs/${slug}.webp`;
         console.log(`${dryRun ? "would" : "add  "} ${basename(file)} -> ${slug} ${date} ${width}x${height}`);
         if (dryRun) continue;
 
@@ -93,16 +86,18 @@ try {
             thumbPath,
             await image.rotate().resize({ width: THUMB_WIDTH }).webp({ quality: 85 }).toBuffer(),
         );
-        cf(["r2", "objects", "put", `photos/${slug}.${ext}`, "--bucket-name", BUCKET, "--file", file, "--content-type", mime]);
-        cf(["r2", "objects", "put", `thumbs/${slug}.webp`, "--bucket-name", BUCKET, "--file", thumbPath, "--content-type", "image/webp"]);
-
-        added.push(photo);
+        cf(["r2", "objects", "put", imageKey, "--bucket-name", BUCKET, "--file", file, "--content-type", mime]);
+        cf(["r2", "objects", "put", thumbKey, "--bucket-name", BUCKET, "--file", thumbPath, "--content-type", "image/webp"]);
+        // Insert after the uploads succeed, so the site never lists a photo whose files are missing.
+        query(
+            "INSERT INTO photos (slug, date, width, height, image_key, thumb_key, hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [slug, date, width, height, imageKey, thumbKey, hash],
+        );
+        added++;
         known.add(hash);
-        // Save after every upload so an interrupted run never leaves orphaned files.
-        await writePhotos([...photos, ...added]);
     }
 } finally {
     await rm(tmp, { recursive: true, force: true });
 }
 
-console.log(dryRun ? "\nDry run: nothing uploaded." : `\nAdded ${added.length} photo(s). Commit data/photos.json and run npm run deploy.`);
+console.log(dryRun ? "\nDry run: nothing uploaded." : `\nAdded ${added} photo(s). They're live now.`);
