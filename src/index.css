@@ -4,6 +4,17 @@
     --font-script: "Mathevas", monospace;
 }
 
+:root {
+    /* Horizontal space the photo overlay leaves free: px-8 on small screens, lg:px-20 above. */
+    --frame-gutter: 4rem;
+}
+
+@media (width >= 64rem) {
+    :root {
+        --frame-gutter: 10rem;
+    }
+}
+
 @font-face {
     font-family: "Mathevas";
     src: url("./assets/fonts/Mathevas.woff2") format("woff2");
