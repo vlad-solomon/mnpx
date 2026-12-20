@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { Photo } from "../../shared/types";
 import { usePhotos } from "../lib/photos";
 import Controls from "../components/Controls";
+import { isInteractionLocked, lockInteraction, OVERLAY_DURATION } from "../lib/interactionLock";
 
 export default function PhotoPage() {
     const { slug } = useParams();
@@ -18,10 +19,14 @@ export default function PhotoPage() {
         <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, pointerEvents: "none" }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: OVERLAY_DURATION / 1000, ease: "easeOut" }}
             // Clicking the backdrop itself (not the photo or the arrows) closes the overlay.
-            onClick={(e) => e.target === e.currentTarget && navigate("/")}
+            onClick={(e) => {
+                if (e.target !== e.currentTarget || isInteractionLocked()) return;
+                lockInteraction();
+                navigate("/");
+            }}
             className="fixed inset-0 flex items-center justify-center bg-black/50 px-8 backdrop-blur-lg lg:px-20"
         >
             {/* Photos are sorted newest first: left goes back in time, right forward. */}

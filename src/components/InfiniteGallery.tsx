@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { useNavigate } from "react-router";
 import type { Photo } from "../../shared/types";
+import { isInteractionLocked, lockInteraction } from "../lib/interactionLock";
 import { getLayout, layoutTiles, type Point } from "../lib/layout";
 import PhotoCard from "./PhotoCard";
 
@@ -68,6 +69,7 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
 
         function onWheel(e: WheelEvent) {
             e.preventDefault();
+            if (isInteractionLocked()) return;
             velocity.current = { x: 0, y: 0 };
             target.current = { x: target.current.x - e.deltaX, y: target.current.y - e.deltaY };
         }
@@ -88,6 +90,7 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
     }, []);
 
     function onPointerDown(e: PointerEvent) {
+        if (isInteractionLocked()) return;
         const point = { x: e.clientX, y: e.clientY };
         drag.current = {
             start: point,
@@ -127,9 +130,11 @@ export default function InfiniteGallery({ photos }: { photos: Photo[] }) {
     }
 
     function onClick(e: MouseEvent) {
-        if (wasDrag.current) return;
+        if (wasDrag.current || isInteractionLocked()) return;
         const slug = (e.target as HTMLElement).closest<HTMLElement>("[data-slug]")?.dataset.slug;
-        if (slug) navigate(`/p/${slug}`);
+        if (!slug) return;
+        lockInteraction();
+        navigate(`/p/${slug}`);
     }
 
     const tiles = layoutTiles(photos, offset, layout, viewport);

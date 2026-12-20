@@ -1,13 +1,21 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { isInteractionLocked, lockInteraction } from "../lib/interactionLock";
 
 /**
  * The "mnpx" wordmark: the four letters of the Mathevas brush font, converted to a path
  * (with the 14° slant the browser used to fake as italic), so the site needs no web font.
  */
 export default function Header() {
+    const { pathname } = useLocation();
     return (
         <Link
             to="/"
+            onClick={(e) => {
+                if (pathname === "/") return;
+                // Leaving a photo animates the overlay out; freeze input like the other ways out.
+                if (isInteractionLocked()) return e.preventDefault();
+                lockInteraction();
+            }}
             aria-label="mnpx"
             className="absolute z-10 drop-shadow-lg"
             style={{ top: "1.1635rem", left: "1.3450rem" }}

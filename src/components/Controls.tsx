@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
+import { isInteractionLocked, lockInteraction } from "../lib/interactionLock";
 
 const buttonClass =
     "fixed top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded border border-white/10 bg-white/10 shadow-md";
@@ -13,7 +14,10 @@ export default function Controls({ older, newer }: { older?: string; newer?: str
         function onKeyDown({ key }: KeyboardEvent) {
             if (key === "ArrowLeft" && older) navigate(`/p/${older}`);
             if (key === "ArrowRight" && newer) navigate(`/p/${newer}`);
-            if (key === "Escape") navigate("/");
+            if (key === "Escape" && !isInteractionLocked()) {
+                lockInteraction();
+                navigate("/");
+            }
         }
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
