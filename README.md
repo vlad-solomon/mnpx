@@ -36,3 +36,15 @@ npm run deploy
 ```
 
 Nothing deploys on push.
+
+## Photos
+
+```sh
+npm run photos:add -- <files or folders> --dry-run   # preview slugs, dates, sizes
+npm run photos:add -- <files or folders>             # upload to R2, update data/photos.json
+npm run photos:remove -- <slug...>                   # delete from R2 and the list
+```
+
+Dates come from EXIF; override with `--date YYYY-MM-DD`. Hide a photo by setting
+`"archived": true` in `data/photos.json`. Commit and `npm run deploy` afterwards.
+The `manage-photos` Claude Code skill (`.claude/skills/manage-photos`) walks through this.
