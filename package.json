@@ -10,7 +10,9 @@
         "lint": "eslint .",
         "typecheck": "cf workers types && tsc -b",
         "photos:add": "node scripts/add-photos.ts",
-        "photos:remove": "node scripts/remove-photos.ts"
+        "photos:remove": "node scripts/remove-photos.ts",
+        "photos:purge": "node scripts/purge-cache.ts",
+        "photos:edit": "node scripts/edit-photos.ts"
     },
     "dependencies": {
         "lucide-react": "^1.94.0",

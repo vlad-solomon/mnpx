@@ -6,9 +6,12 @@ description: Add, hide, re-date or remove photos on the mnpx site. Use when the 
 # Managing mnpx photos
 
 There's no admin. Photo metadata lives in the D1 database `mnpx`, and the files in the R2 bucket
-`mnpx-photos`. The site reads them through the Worker (`/api/photos`, `/img/*`), so changes are
-live within a minute (the list is cached for 60 seconds). No commit or deploy is needed for
-photo changes. Work directly on `main` for any code changes.
+`mnpx-photos`. The site reads them through the Worker (`/api/photos`, `/img/*`). No commit or
+deploy is needed for photo changes. Work directly on `main` for any code changes.
+
+**Caching:** `/api/photos` is cached at the edge until purged. Every change to the `photos`
+table must be followed by a purge. The `photos:*` scripts purge for you; if you ever run SQL
+that changes rows yourself, finish with `npm run photos:purge`.
 
 `cf` must be signed in (`npx cf auth login`). The scripts target the personal account themselves;
 for manual `cf` commands set `CLOUDFLARE_ACCOUNT_ID=dca8b5070cd7c9679a0f332dfb7d8994`.
@@ -26,20 +29,21 @@ Database ID: `4672b4f9-a1d5-43ba-aade-7866b1fb5111`.
    that run, so run once per date). Files already in D1 (same contents) are skipped.
 3. **Upload**: the same command without `--dry-run`. Per photo it uploads the original and a
    600px WebP thumbnail to R2, then inserts the row.
-4. **Verify**: `curl -s https://mnpx.vladsolomon.com/api/photos` lists the new slugs (allow a
-   minute for the cache), and a new thumb URL returns 200.
+4. **Verify**: `curl -s https://mnpx.vladsolomon.com/api/photos` lists the new slugs, and a new
+   thumb URL returns 200.
 
-## Change photos (SQL through cf)
+## Change photos
 
 ```sh
-npx cf d1 raw $DB --sql "SELECT slug, date, archived FROM photos ORDER BY date DESC"
-npx cf d1 raw $DB --sql "UPDATE photos SET archived = 1 WHERE slug = ?" --params <slug>   # hide
-npx cf d1 raw $DB --sql "UPDATE photos SET archived = 0 WHERE slug = ?" --params <slug>   # show
-npx cf d1 raw $DB --sql "UPDATE photos SET date = ? WHERE slug = ?" --params <date> <slug>
+npm run photos:edit -- <slug...> --archive            # hide, files kept
+npm run photos:edit -- <slug...> --unarchive          # show again
+npm run photos:edit -- <slug...> --date YYYY-MM-DD    # re-date
 ```
 
-Always pass values with `--params`, never pasted into the SQL. D1 allows at most 100 parameters
-per statement. Order on the site is `date DESC`, then insertion order (`rowid`).
+To look things up: `npx cf d1 raw $DB --sql "SELECT slug, date, archived FROM photos ORDER BY date DESC"`.
+For anything the scripts don't cover, pass values with `--params` (never pasted into the SQL;
+D1 allows at most 100 per statement) and run `npm run photos:purge` afterwards.
+Order on the site is `date DESC`, then insertion order (`rowid`).
 
 ## Remove a photo for good
 

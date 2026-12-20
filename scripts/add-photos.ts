@@ -14,7 +14,7 @@ import { basename, extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import exifReader from "exif-reader";
 import sharp from "sharp";
-import { BUCKET, cf, query } from "./lib.ts";
+import { BUCKET, cf, purgeApiCache, query } from "./lib.ts";
 
 const TYPES: Record<string, { ext: string; mime: string }> = {
     ".jpg": { ext: "jpg", mime: "image/jpeg" },
@@ -98,6 +98,8 @@ try {
     }
 } finally {
     await rm(tmp, { recursive: true, force: true });
+    // Also after a failed run, so photos added before the failure show up.
+    if (added > 0) purgeApiCache();
 }
 
 console.log(dryRun ? "\nDry run: nothing uploaded." : `\nAdded ${added} photo(s). They're live now.`);

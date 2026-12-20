@@ -43,18 +43,24 @@ Nothing deploys on push.
 ```sh
 npm run photos:add -- <files or folders> --dry-run   # preview slugs, dates, sizes
 npm run photos:add -- <files or folders>             # upload to R2, insert into D1
+npm run photos:edit -- <slug...> --archive           # hide (files kept); --unarchive to show
+npm run photos:edit -- <slug...> --date 2024-05-23   # change the date
 npm run photos:remove -- <slug...>                   # delete from R2 and D1
 ```
 
-Dates come from EXIF; override with `--date YYYY-MM-DD`. Everything else is SQL against D1:
+Dates come from EXIF; override with `--date YYYY-MM-DD`. To look around:
 
 ```sh
-DB=4672b4f9-a1d5-43ba-aade-7866b1fb5111
-npx cf d1 raw $DB --sql "SELECT slug, date, archived FROM photos ORDER BY date DESC"
-npx cf d1 raw $DB --sql "UPDATE photos SET archived = 1 WHERE slug = ?" --params <slug>
-npx cf d1 raw $DB --sql "UPDATE photos SET date = ? WHERE slug = ?" --params 2024-05-23 <slug>
+npx cf d1 raw 4672b4f9-a1d5-43ba-aade-7866b1fb5111 --sql "SELECT slug, date, archived FROM photos ORDER BY date DESC"
 ```
 
-The site picks up changes within a minute (`/api/photos` is cached for 60 seconds).
-Schema changes: add a file to `migrations/`, then `npx cf d1 migrations apply $DB`.
+### Caching
+
+`/api/photos` is cached at Cloudflare's edge until purged; browsers revalidate on every visit.
+Every script above purges it after a change, so changes are live immediately. If you change
+the `photos` table any other way, run `npm run photos:purge` afterwards.
+Images under `/img/*` are cached forever (their keys are never reused).
+
+Schema changes: add a file to `migrations/`, then
+`npx cf d1 migrations apply 4672b4f9-a1d5-43ba-aade-7866b1fb5111`.
 The `manage-photos` Claude Code skill (`.claude/skills/manage-photos`) walks through all of this.
